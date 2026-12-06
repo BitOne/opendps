@@ -1,41 +1,43 @@
 # OpenDPS Emulator
 
-For all your non hardware related needs, OpenDPS can now run as an emulator on your PC:
+Runs the real OpenDPS firmware (UI, power control, settings storage) on a PC.
+The display is emulated pixel for pixel and the power stage is modelled from
+what the firmware programs: the two DAC registers and the output enable pin,
+converted with the model's factory calibration. Tests therefore check the
+voltage that would appear on the output terminals, not what the UI claims.
 
 ```
-cd emu
-make && ./dpsemu
-OpenDPS Emulator
-Comms thread listening on UDP port 5005
-Event thread listening on UDP port 5006
+make                 # ./dpsemu: DPS3005 with the CV and CC functions
+make test            # emulator tests (tests/test_stock.py) and dpsctl smoke test
+make FW_DIR=<dir>    # build from another firmware tree
+./dpsemu -u          # interactive: real time, UDP comms on port 5005 for dpsctl
 ```
 
-You can interact with the emulator just as you would with en ESP8266 proxy:
+The build needs a 32 bit capable gcc (`gcc-multilib`).
+
+## Scripted interface
+
+The emulator reads one command per line on stdin and answers `OK` (or
+`ERR ...`). A command runs only once the firmware has handled every event of
+the previous one. By default time is virtual and only advances with `wait`,
+so runs are deterministic. With `-u` time follows the real clock, `wait`
+returns at once and dpsctl can connect at the same time:
 
 ```
-% dpsctl -d 127.0.0.1 -F 
+% dpsctl -d 127.0.0.1 -F
 Selected OpenDPS supports the cv and cc functions.
- 
-% dpsctl -d 127.0.0.1 -f cv 
-Changed function.
- 
-% dpsctl -d 127.0.0.1 -p v=3300 i=500
 ```
 
-Through the port at 5006 you can interact with the emulator, albeit not very much at the moment. Connect and type ```draw<enter>```:
+| Command | Effect |
+|---|---|
+| `m1`, `m2`, `m1m2`, `sel`, `on`, `press`, `left`, `right` [`long`] | Button, encoder press or turn |
+| `leftset`, `rightset` | Encoder turned while pressed |
+| `wait <ms>` | Run the firmware for that much virtual time |
+| `vin <mV>` | Input supply voltage (default 32000) |
+| `load <ohm>` | Resistive load on the output, 0 = open |
+| `state` | `STATE out= vout_mv= iout_ma= ilimit_ma= cc= ocp_ma= vin_mv= dac_v= dac_i= t=` |
+| `shot <file.ppm>` | Save the display |
+| `quit` | Exit |
 
-```
-nc -u 127.0.0.1 5006
-draw
-```
-
-and an inaccurate ascii version of the UI gets drawn on the emulator stdout:
-
-```
-[Evt] Received 4 bytes from 127.0.0.1:52425 [draw]
-Drawing UI
-0.00V
-0.000A
-0.0V
----
-```
+`tests/dpsemu.py` wraps this for Python tests. Set `SHOTS_DIR` to keep the
+screenshots the tests take.
