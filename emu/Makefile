@@ -1,7 +1,7 @@
 TARGET = dpsemu
 LIBS = -lm -lpthread
 CC = gcc
-CFLAGS = -m32 -g -Wall -I. -I../opendps -DCONFIG_DPS_MAX_CURRENT=5000 -Ddbg_printf=printf -DDPS5005 -DDPS_EMULATOR -DCONFIG_CC_ENABLE -DCOLOR_INPUT=WHITE -DCOLOR_VOLTAGE=WHITE -DCOLOR_AMPERAGE=WHITE -Wmissing-braces
+CFLAGS = -m32 -g -Wall -I. -I../opendps -DCONFIG_DPS_MAX_CURRENT=5000 -Ddbg_printf=printf -DDPS5005 -DDPS_EMULATOR -DCONFIG_CV_ENABLE -DCONFIG_CC_ENABLE -DCOLOR_INPUT=WHITE -DCOLOR_VOLTAGE=WHITE -DCOLOR_AMPERAGE=WHITE -Wmissing-braces
 
 .PHONY: default all clean
 
@@ -38,6 +38,7 @@ SRCS = opendps.c \
     gfx-crosshair.o \
     gfx-cv.o \
     gfx-cl.o \
+    gfx-ethernet.o \
     gfx-padlock.o \
     gfx-thermometer.o \
     gfx-wifi.o \
