@@ -4,8 +4,8 @@ COMMANDLINE := 0
 # The baudrate used for serial communications, defaults to 9600
 BAUDRATE ?= 9600
 
-# Set build model, defaults to DPS5005
-MODEL := DPS5005
+# Set build model, defaults to DPS3005 (override with make MODEL=...)
+MODEL ?= DPS3005
 
 BINARY = opendps_$(MODEL)
 
@@ -17,9 +17,9 @@ THERMAL_LOCKOUT := 0
 
 # Build network version (only change being that the network icon will start flashing/be shown
 # on power up)
-NETWORK := 1
+NETWORK ?= 0
 # If ethernet is used
-ETHERNET := 1
+ETHERNET ?= 0
 
 # Maximum current your DPS model can provide. Eg 5000mA for the DPS5005
 # This is usually set by MODEL but you can override it here
@@ -51,17 +51,20 @@ COLOR_INPUT ?= WHITE
 # Optional tinting for UI elements
 TINT ?= ffffff
 
+# Enable the presets screen (fixed voltages picked from a list)
+PRESETS_ENABLE ?= 1
+
 # Enable CC mode
-CC_ENABLE ?= 1
+CC_ENABLE ?= 0
 
 # Enable CV mode
-CV_ENABLE ?= 1
+CV_ENABLE ?= 0
 
 # Enable cl mode
-CL_ENABLE ?= 1
+CL_ENABLE ?= 0
 
 # Enable function generator mode
-FUNCGEN_ENABLE ?= 1
+FUNCGEN_ENABLE ?= 0
 
 # Enable invert color feature
 INVERT_ENABLE ?= 0
@@ -149,6 +152,11 @@ endif
 
 ifeq ($(POWER_OFF_VISIBLE),1)
 	CFLAGS +=-DCONFIG_POWER_OFF_VISIBLE
+endif
+
+ifeq ($(PRESETS_ENABLE),1)
+	CFLAGS +=-DCONFIG_PRESETS_ENABLE
+	OBJS += func_presets.o font-label.o gfx-presets.o gfx-preset_icons.o
 endif
 
 ifeq ($(CC_ENABLE),1)

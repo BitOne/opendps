@@ -1,10 +1,10 @@
 #!/bin/sh
 # Emulator smoke test: boot ./dpsemu and drive it with dpsctl over UDP, as
 # described in README.md. Needs python3 with pyserial (for dpsctl).
-# Usage: emu/smoke_test.sh  (from anywhere)
+# Usage: emu/smoke_test.sh [emulator binary, default ./dpsemu]
 set -u
 cd "$(dirname "$0")"
-./dpsemu -u < /dev/null > dpsemu.log 2>&1 &
+${1:-./dpsemu} -u < /dev/null > dpsemu.log 2>&1 &
 EMU=$!
 trap 'kill $EMU 2>/dev/null' EXIT
 sleep 1
