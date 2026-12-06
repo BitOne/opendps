@@ -4,7 +4,7 @@
 # Usage: emu/smoke_test.sh  (from anywhere)
 set -u
 cd "$(dirname "$0")"
-./dpsemu > dpsemu.log 2>&1 &
+./dpsemu -u < /dev/null > dpsemu.log 2>&1 &
 EMU=$!
 trap 'kill $EMU 2>/dev/null' EXIT
 sleep 1

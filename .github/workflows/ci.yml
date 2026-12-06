@@ -41,5 +41,13 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y gcc-multilib python3-serial
       - name: Build emulator
         run: make -C emu
-      - name: Smoke test with dpsctl
-        run: emu/smoke_test.sh
+      - name: Emulator tests
+        run: make -C emu test
+        env:
+          SHOTS_DIR: ${{ github.workspace }}/screenshots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-screenshots
+          path: screenshots/
+          if-no-files-found: ignore
