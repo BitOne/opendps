@@ -72,14 +72,12 @@ typedef struct {
 
 /** The presets. M1 selects the first one, M2 the second, Custom must be last. */
 static const preset_t presets[] = {
-    { "CHARGER",    12000, MA(5000), ORANGE,  gfx_icon_charger },
-    { "PINECIL",    19000, MA(3500), MAGENTA, gfx_icon_soldering },
+    { "CHARGER",    12000, MA(3000), ORANGE,  gfx_icon_charger },
+    { "PINECIL",    17000, MA(3500), MAGENTA, gfx_icon_soldering },
     { "LIPO 1S",     4200, MA(2000), CYAN,    gfx_icon_lipo1 },
     { "LIPO 2S",     8400, MA(2000), CYAN,    gfx_icon_lipo2 },
     { "LIPO 3S",    12600, MA(2000), CYAN,    gfx_icon_lipo3 },
     { "LIPO 4S",    16800, MA(2000), CYAN,    gfx_icon_lipo4 },
-    { "LIPO 5S",    21000, MA(2000), CYAN,    gfx_icon_lipo5 },
-    { "LIPO 6S",    25200, MA(2000), CYAN,    gfx_icon_lipo6 },
     { "5V LOGIC",    5000, MA(1000), GREEN,   gfx_icon_chip },
     { "3.3V LOGIC",  3300, MA(500),  YELLOW,  gfx_icon_chip },
     { "CUSTOM",         0, MA(500),  WHITE,   gfx_icon_custom },

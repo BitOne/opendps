@@ -59,10 +59,10 @@ def battery(cells):
     x0, y0, x1, y1 = 3, 12, 42, 36
     d.rounded_rectangle(p(x0, y0, x1, y1), radius=3 * SS, outline=255, width=3 * SS)
     d.rectangle(p(x1, 19, x1 + 4, 29), fill=255)
-    # One segment per cell, out of 6
+    # One segment per cell, out of 4
     inner = (x1 - 3) - (x0 + 3)
     gap = 1.5
-    seg = (inner - gap * 7) / 6
+    seg = (inner - gap * 5) / 4
     for i in range(cells):
         sx = x0 + 3 + gap + i * (seg + gap)
         d.rectangle(p(sx, y0 + 4.5, sx + seg, y1 - 4.5), fill=255)
@@ -93,7 +93,7 @@ def sliders():
 ICONS = [
     ("charger", bolt()),
     ("soldering", soldering_iron()),
-] + [("lipo%d" % n, battery(n)) for n in range(1, 7)] + [
+] + [("lipo%d" % n, battery(n)) for n in range(1, 5)] + [
     ("chip", chip()),
     ("custom", sliders()),
 ]

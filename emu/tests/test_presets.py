@@ -16,14 +16,12 @@ BINARY = sys.argv.pop(1) if len(sys.argv) > 1 else "./dpsemu"
 
 # (name, output mV, default current limit mA), in encoder order
 PRESETS = [
-    ("CHARGER", 12000, 5000),
-    ("PINECIL", 19000, 3500),
+    ("CHARGER", 12000, 3000),
+    ("PINECIL", 17000, 3500),
     ("LIPO 1S", 4200, 2000),
     ("LIPO 2S", 8400, 2000),
     ("LIPO 3S", 12600, 2000),
     ("LIPO 4S", 16800, 2000),
-    ("LIPO 5S", 21000, 2000),
-    ("LIPO 6S", 25200, 2000),
     ("5V LOGIC", 5000, 1000),
     ("3.3V LOGIC", 3300, 500),
     ("CUSTOM", 5000, 500),
@@ -31,6 +29,10 @@ PRESETS = [
 CUSTOM = len(PRESETS) - 1
 PINECIL = 1
 LIPO_3S = 4
+LIPO_4S = 5
+PINECIL_MV = 17000
+# The DPS is powered from a 19 V laptop supply: 17.3 V max out
+VIN_MV = 19000
 # DPS3005 current DAC: 0.653 LSB per mA, ~1.5 mA per LSB
 I_TOLERANCE_MA = 3
 
@@ -55,6 +57,7 @@ def yellow(r, g, b):
 class PresetsTest(unittest.TestCase):
     def setUp(self):
         self.e = Emulator(BINARY)
+        self.e.vin(VIN_MV)
 
     def tearDown(self):
         self.e.close()
@@ -67,6 +70,7 @@ class PresetsTest(unittest.TestCase):
         self.e.proc.stdin.close()
         self.e.proc.stdout.close()
         self.e = Emulator(BINARY, past=past)
+        self.e.vin(VIN_MV)
 
     def select(self, idx):
         """M1 goes to the first preset, then the encoder steps forward"""
@@ -127,7 +131,7 @@ class PresetsTest(unittest.TestCase):
         self.assertOutput(12000, self.on())
         self.e.press("on", settle=300)
         self.e.press("m2")
-        self.assertOutput(19000, self.on())
+        self.assertOutput(PINECIL_MV, self.on())
 
     def test_encoder_stops_at_both_ends(self):
         self.e.press("left", 3)
@@ -144,7 +148,7 @@ class PresetsTest(unittest.TestCase):
         self.e.press("right", 10)
         self.e.press("left", 15)
         self.e.wait(300)
-        self.assertOutput(19000)
+        self.assertOutput(PINECIL_MV)
         self.shot("encoder_while_on")
 
     def test_encoder_press_is_ignored_while_output_on(self):
@@ -153,7 +157,7 @@ class PresetsTest(unittest.TestCase):
         self.e.press("press")
         self.e.press("right", 3)
         self.e.wait(300)
-        self.assertOutput(19000)
+        self.assertOutput(PINECIL_MV)
 
     def test_m1_m2_switch_output_off_before_changing_preset(self):
         self.e.press("m2")
@@ -172,19 +176,19 @@ class PresetsTest(unittest.TestCase):
         self.e.press("press")
         self.e.press("right", 2)
         self.e.press("sel")
-        self.assertOutput(19000, self.on())
+        self.assertOutput(PINECIL_MV, self.on())
 
     def test_refuses_preset_above_input_capability(self):
-        self.e.vin(24000)                 # 24 V / 1.1 = 21.8 V max out
-        self.select(7)                    # LIPO 6S, 25.2 V
+        self.e.vin(15000)                 # 15 V / 1.1 = 13.6 V max out
+        self.select(LIPO_4S)              # 16.8 V
         self.assertOff(self.on())
         self.shot("input_too_low")
-        self.select(6)                    # LIPO 5S, 21 V is fine
-        self.assertOutput(21000, self.on())
+        self.select(LIPO_3S)              # 12.6 V is fine
+        self.assertOutput(12600, self.on())
         self.e.press("on", settle=300)
-        self.e.vin(30000)
-        self.select(7)
-        self.assertOutput(25200, self.on())
+        self.e.vin(VIN_MV)
+        self.select(LIPO_4S)
+        self.assertOutput(16800, self.on())
 
     # Current limit
 
@@ -194,7 +198,7 @@ class PresetsTest(unittest.TestCase):
         self.e.press("right", 2)          # 3.5 A -> 3.7 A
         self.e.press("sel")
         self.shot("pinecil_limit_edited")
-        self.assertLimit(3700, self.assertOutput(19000, self.on()))
+        self.assertLimit(3700, self.assertOutput(PINECIL_MV, self.on()))
 
     def test_current_limit_edit_while_on(self):
         self.select(PINECIL)
@@ -202,7 +206,7 @@ class PresetsTest(unittest.TestCase):
         self.e.press("sel")
         self.e.press("left", 5)           # 3.5 A -> 3.0 A, live
         self.e.press("sel")
-        self.assertLimit(3000, self.assertOutput(19000))
+        self.assertLimit(3000, self.assertOutput(PINECIL_MV))
 
     def test_current_limit_capped_at_model_maximum(self):
         self.select(0)
@@ -217,17 +221,17 @@ class PresetsTest(unittest.TestCase):
         self.e.press("left", 5)           # Pinecil 3.0 A
         self.e.press("sel")
         self.e.press("m1")
-        self.assertLimit(5000, self.on())  # Charger keeps 5 A
+        self.assertLimit(3000, self.on())  # Charger keeps 3 A
 
     def test_current_is_held_at_the_limit(self):
         self.select(PINECIL)
         self.on()
-        self.e.load(10)                   # 1.9 A, under the 3.5 A limit
-        s = self.assertOutput(19000)
+        self.e.load(10)                   # 1.7 A, under the 3.5 A limit
+        s = self.assertOutput(PINECIL_MV)
         self.assertEqual(s["cc"], 0, s)
-        self.assertAlmostEqual(s["iout_ma"], 1900, delta=5)
+        self.assertAlmostEqual(s["iout_ma"], 1700, delta=5)
         self.assertEqual(self.message_line(yellow), 0)
-        self.e.load(4)                    # 4.75 A wanted: held at 3.5 A, voltage drops
+        self.e.load(4)                    # 4.25 A wanted: held at 3.5 A, voltage drops
         s = self.e.state()
         self.assertEqual(s["out"], 1, f"output must stay on: {s}")
         self.assertEqual(s["cc"], 1, s)
@@ -236,7 +240,7 @@ class PresetsTest(unittest.TestCase):
         self.assertGreater(self.message_line(yellow), 30, "CURRENT LIMITED message")
         self.shot("current_limited")
         self.e.load(10)                   # load back under the limit
-        s = self.assertOutput(19000)
+        s = self.assertOutput(PINECIL_MV)
         self.assertEqual(s["cc"], 0, s)
         self.assertEqual(self.message_line(yellow), 0)
 
@@ -253,7 +257,7 @@ class PresetsTest(unittest.TestCase):
     def test_limit_change_while_limiting(self):
         self.select(PINECIL)
         self.on()
-        self.e.load(2)                    # 9.5 A wanted
+        self.e.load(2)                    # 8.5 A wanted
         self.e.press("sel")
         self.e.press("left", 10)          # 3.5 A -> 2.5 A, live
         self.e.press("sel")
@@ -271,7 +275,7 @@ class PresetsTest(unittest.TestCase):
         self.e.wait(2000)
         s = self.e.state()
         self.assertEqual(s["out"], 1, s)
-        self.assertLessEqual(abs(s["iout_ma"] - 5000), I_TOLERANCE_MA, s)
+        self.assertLessEqual(abs(s["iout_ma"] - 3000), I_TOLERANCE_MA, s)
 
     # Custom preset
 
@@ -312,7 +316,7 @@ class PresetsTest(unittest.TestCase):
         self.on()                         # last used: Pinecil
         self.reboot()
         self.assertOff()                  # never powers up with the output on
-        self.assertLimit(3200, self.assertOutput(19000, self.on()))
+        self.assertLimit(3200, self.assertOutput(PINECIL_MV, self.on()))
         self.e.press("on", settle=300)
         self.select(CUSTOM)
         self.assertLimit(600, self.assertOutput(9000, self.on()))

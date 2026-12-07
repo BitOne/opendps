@@ -13,8 +13,6 @@ extern const uint8_t gfx_icon_lipo1[PRESET_ICON_BYTES];
 extern const uint8_t gfx_icon_lipo2[PRESET_ICON_BYTES];
 extern const uint8_t gfx_icon_lipo3[PRESET_ICON_BYTES];
 extern const uint8_t gfx_icon_lipo4[PRESET_ICON_BYTES];
-extern const uint8_t gfx_icon_lipo5[PRESET_ICON_BYTES];
-extern const uint8_t gfx_icon_lipo6[PRESET_ICON_BYTES];
 extern const uint8_t gfx_icon_chip[PRESET_ICON_BYTES];
 extern const uint8_t gfx_icon_custom[PRESET_ICON_BYTES];
 

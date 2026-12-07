@@ -13,9 +13,9 @@ hard to get by accident.
 
 | Preset | Voltage | Default current limit | Use |
 |---|---|---|---|
-| CHARGER | 12.00 V | 5.00 A | LiPo charger supply |
-| PINECIL | 19.00 V | 3.50 A | Pinecil soldering iron |
-| LIPO 1S to 6S | 4.20 V per cell, 4.20 to 25.20 V | 2.00 A | Simulate a charged pack to power RC projects |
+| CHARGER | 12.00 V | 3.00 A | LiPo charger supply |
+| PINECIL | 17.00 V | 3.50 A | Pinecil soldering iron |
+| LIPO 1S to 4S | 4.20 V per cell, 4.20 to 16.80 V | 2.00 A | Simulate a charged pack to power RC projects |
 | 5V LOGIC | 5.00 V | 1.00 A | 5 V electronics |
 | 3.3V LOGIC | 3.30 V | 0.50 A | 3.3 V electronics |
 | CUSTOM | editable, 5.00 V at first | 0.50 A | Anything else |
@@ -42,7 +42,8 @@ The list lives in `opendps/func_presets.c` (`presets[]`).
   the last used preset are saved in flash. The unit always starts with the
   output off.
 - The DPS can output at most about input / 1.1. A preset above that shows its
-  voltage in red with the input it needs, and ON is refused.
+  voltage in red with the input it needs, and ON is refused. The presets are
+  chosen to all work from a 19 V laptop supply (17.3 V max out).
 
 ## Building and flashing
 
