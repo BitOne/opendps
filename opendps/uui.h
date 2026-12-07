@@ -171,6 +171,8 @@ struct ui_screen {
     void (*past_restore)(past_t *past);
     set_param_status_t (*set_parameter)(char *name, char *value);
     set_param_status_t (*get_parameter)(char *name, char *value, uint32_t value_len);
+    /** Optional: called first for every event, return true to consume it */
+    bool (*handle_event)(event_t event);
     ui_item_t *items[];
 };
 

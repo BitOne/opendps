@@ -141,6 +141,10 @@ void uui_handle_screen_event(uui_t *ui, event_t event)
         return;
     }
 
+    if (screen->handle_event && screen->handle_event(event)) {
+        return;
+    }
+
     switch(event) {
         case event_rot_left_set:
             uui_prev_screen(ui);

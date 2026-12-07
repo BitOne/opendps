@@ -41,6 +41,9 @@
 #include "font-meter_small.h"
 #include "font-meter_medium.h"
 #include "font-meter_large.h"
+#ifdef CONFIG_PRESETS_ENABLE
+#include "font-label.h" /** Only the presets screen uses FONT_LABEL */
+#endif
 #include "dbg_printf.h"
 #include "gfx_lookup.h"
 
@@ -155,6 +158,10 @@ uint8_t tft_get_glyph_spacing(tft_font_size_t size)
             return FONT_METER_MEDIUM_SPACING;
         case FONT_METER_LARGE:
             return FONT_METER_LARGE_SPACING;
+#ifdef CONFIG_PRESETS_ENABLE
+        case FONT_LABEL:
+            return FONT_LABEL_SPACING;
+#endif
         default:
             return 0;
     }
@@ -188,6 +195,12 @@ void tft_get_glyph_metrics(tft_font_size_t size, char ch, uint32_t *glyph_width,
             *glyph_width = font_meter_large_widths[idx];
             *glyph_height = font_meter_large_height;
             break;
+#ifdef CONFIG_PRESETS_ENABLE
+        case FONT_LABEL:
+            *glyph_width = font_label_widths[idx];
+            *glyph_height = font_label_height;
+            break;
+#endif
         default:
             dbg_printf("Cannot print at size %d\n", (int) size);
             return;
@@ -222,6 +235,12 @@ void tft_get_glyph_pixdata(tft_font_size_t size, char ch, const uint8_t **glyph_
             *glyph_pixdata = &font_meter_large_pixdata[font_meter_large_offsets[idx]];
             *glyph_size = font_meter_large_sizes[idx];
             break;
+#ifdef CONFIG_PRESETS_ENABLE
+        case FONT_LABEL:
+            *glyph_pixdata = &font_label_pixdata[font_label_offsets[idx]];
+            *glyph_size = font_label_sizes[idx];
+            break;
+#endif
         default:
             dbg_printf("Cannot print at size %d\n", (int) size);
             return;

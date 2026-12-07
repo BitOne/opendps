@@ -148,7 +148,10 @@ def get_space_width(font_fname, font_size):
     font = ImageFont.truetype(font_fname, font_size)
     dummy = Image.new("RGB", (100,100), (0,0,0))
     draw = ImageDraw.Draw(dummy)
-    (width,_) = draw.textsize(' ', font=font)
+    if hasattr(draw, 'textsize'):
+        (width,_) = draw.textsize(' ', font=font)
+    else: # Pillow >= 10 removed textsize()
+        width = int(round(font.getlength(' ')))
     return width
 
 """
@@ -355,6 +358,7 @@ def main():
     parser.add_argument('-s',  '--font_size',    type=int, help="The font pt size to use")
     parser.add_argument('-sp', '--font_spacing', type=int, help="The number of pixels to space characters by")
     parser.add_argument('-o',  '--output',       type=str, required=True, help="The output file name")
+    parser.add_argument('-c',  '--chars',                  help="Characters to generate (default: meter digits)", dest="chars", default=None)
     parser.add_argument('-a',  '--ascii',                  help="Whether to generate the entire ascii character set", dest="ascii", action="store_true")
 
     group = parser.add_mutually_exclusive_group(required=True)
@@ -375,6 +379,8 @@ def main():
         # If this is a font file ensure that a font_size has been specified
         if args.font_size:
             characters = "0123456789.VA" # The characters to generate a lookup table of
+            if args.chars:
+                characters = args.chars
             if args.ascii:
                 characters = ""
                 for ch in range(0x21,0x7F): # skip <Space>, <Del>
