@@ -21,8 +21,10 @@ extern const uint8_t gfx_icon_lipo3[PRESET_ICON_BYTES];
 extern const uint8_t gfx_icon_lipo3_small[PRESET_ICON_SMALL_BYTES];
 extern const uint8_t gfx_icon_lipo4[PRESET_ICON_BYTES];
 extern const uint8_t gfx_icon_lipo4_small[PRESET_ICON_SMALL_BYTES];
-extern const uint8_t gfx_icon_chip[PRESET_ICON_BYTES];
-extern const uint8_t gfx_icon_chip_small[PRESET_ICON_SMALL_BYTES];
+extern const uint8_t gfx_icon_chip5v[PRESET_ICON_BYTES];
+extern const uint8_t gfx_icon_chip5v_small[PRESET_ICON_SMALL_BYTES];
+extern const uint8_t gfx_icon_chip3v3[PRESET_ICON_BYTES];
+extern const uint8_t gfx_icon_chip3v3_small[PRESET_ICON_SMALL_BYTES];
 extern const uint8_t gfx_icon_custom[PRESET_ICON_BYTES];
 extern const uint8_t gfx_icon_custom_small[PRESET_ICON_SMALL_BYTES];
 

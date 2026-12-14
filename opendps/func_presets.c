@@ -89,8 +89,8 @@ static const preset_t presets[] = {
     { "LIPO 2S",     8400,     0, MA(2000), CYAN,    gfx_icon_lipo2,     gfx_icon_lipo2_small },
     { "LIPO 3S",    12600,     0, MA(2000), CYAN,    gfx_icon_lipo3,     gfx_icon_lipo3_small },
     { "LIPO 4S",    16800,     0, MA(2000), CYAN,    gfx_icon_lipo4,     gfx_icon_lipo4_small },
-    { "5V LOGIC",    5000,     0, MA(1000), GREEN,   gfx_icon_chip,      gfx_icon_chip_small },
-    { "3.3V LOGIC",  3300,     0, MA(500),  YELLOW,  gfx_icon_chip,      gfx_icon_chip_small },
+    { "5V LOGIC",    5000,     0, MA(1000), GREEN,   gfx_icon_chip5v,    gfx_icon_chip5v_small },
+    { "3.3V LOGIC",  3300,     0, MA(500),  YELLOW,  gfx_icon_chip3v3,   gfx_icon_chip3v3_small },
     { "CUSTOM",         0,     0, MA(500),  WHITE,   gfx_icon_custom,    gfx_icon_custom_small },
 };
 

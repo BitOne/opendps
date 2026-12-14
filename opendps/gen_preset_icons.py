@@ -66,23 +66,27 @@ def battery(cells):
     return im
 
 
-def centered_text(d, text, size, cx, cy):
+def centered_text(d, text, size, cx, cy, fill=255):
     """Draw text centered on (cx, cy), in 48 px design units"""
     font = ImageFont.truetype(FONT, size * SS)
     left, top, right, bottom = d.textbbox((0, 0), text, font=font)
-    d.text((cx * SS - (left + right) / 2, cy * SS - (top + bottom) / 2), text, font=font, fill=255)
+    d.text((cx * SS - (left + right) / 2, cy * SS - (top + bottom) / 2), text, font=font, fill=fill)
 
 
-def chip():
+def chip(label):
+    """A chip with its logic voltage written on it, cut out of the body"""
     im, d = canvas()
-    d.rounded_rectangle(p(12, 12, 36, 36), radius=2 * SS, fill=255)
-    d.ellipse(p(15, 15, 19, 19), fill=0)
-    for i in range(4):
-        c = 15.5 + i * 5.5
-        d.rectangle(p(c - 1.2, 5, c + 1.2, 12), fill=255)
-        d.rectangle(p(c - 1.2, 36, c + 1.2, 43), fill=255)
-        d.rectangle(p(5, c - 1.2, 12, c + 1.2), fill=255)
-        d.rectangle(p(36, c - 1.2, 43, c + 1.2), fill=255)
+    d.rounded_rectangle(p(2, 11, 46, 37), radius=2.5 * SS, fill=255)
+    for i in range(5):
+        c = 7 + i * 8.5
+        d.rectangle(p(c - 1.75, 4, c + 1.75, 11), fill=255)
+        d.rectangle(p(c - 1.75, 37, c + 1.75, 44), fill=255)
+    size = 22
+    font = ImageFont.truetype(FONT, size * SS)
+    while d.textbbox((0, 0), label, font=font)[2] - d.textbbox((0, 0), label, font=font)[0] > 40 * SS:
+        size -= 0.5
+        font = ImageFont.truetype(FONT, size * SS)
+    centered_text(d, label, size, 24, 24, fill=0)
     return im
 
 
@@ -98,7 +102,8 @@ ICONS = [
     ("charger", bolt()),
     ("soldering", soldering_iron()),
 ] + [("lipo%d" % n, battery(n)) for n in range(1, 5)] + [
-    ("chip", chip()),
+    ("chip5v", chip("5V")),
+    ("chip3v3", chip("3.3V")),
     ("custom", sliders()),
 ]
 
