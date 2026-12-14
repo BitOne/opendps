@@ -25,7 +25,12 @@
  * dialed in, so the right voltage is always one click away and the wrong one
  * is hard to get by accident.
  *
- *  - Encoder (output off): step through the presets. Nothing happens while
+ * With the output off, an overview shows every preset as a small icon in a
+ * grid, with the selected one framed and its name and voltage below. With the
+ * output on, or while editing, the selected preset fills the screen with a
+ * big icon, its voltage and its current.
+ *
+ *  - Encoder (output off): move through the presets. Nothing happens while
  *    the output is on, so a knock on the knob cannot change the voltage.
  *  - M1 / M2: jump to the first / second preset. If the output is on it is
  *    switched off first.
@@ -71,21 +76,22 @@ typedef struct {
     uint32_t ma;        /** Default current limit */
     uint16_t color;
     const uint8_t *icon; /** 48x48, 2 bits per pixel, see gen_preset_icons.py */
+    const uint8_t *small_icon;
 } preset_t;
 
 #define MA(x) ((x) < CONFIG_DPS_MAX_CURRENT ? (x) : CONFIG_DPS_MAX_CURRENT)
 
 /** The presets. M1 selects the first one, M2 the second, Custom must be last. */
 static const preset_t presets[] = {
-    { "CHARGER",    12000,     0, MA(3000), ORANGE,  gfx_icon_charger },
-    { "PINECIL",    19000, 12000, MA(3500), MAGENTA, gfx_icon_soldering },
-    { "LIPO 1S",     4200,     0, MA(2000), CYAN,    gfx_icon_lipo1 },
-    { "LIPO 2S",     8400,     0, MA(2000), CYAN,    gfx_icon_lipo2 },
-    { "LIPO 3S",    12600,     0, MA(2000), CYAN,    gfx_icon_lipo3 },
-    { "LIPO 4S",    16800,     0, MA(2000), CYAN,    gfx_icon_lipo4 },
-    { "5V LOGIC",    5000,     0, MA(1000), GREEN,   gfx_icon_chip },
-    { "3.3V LOGIC",  3300,     0, MA(500),  YELLOW,  gfx_icon_chip },
-    { "CUSTOM",         0,     0, MA(500),  WHITE,   gfx_icon_custom },
+    { "CHARGER",    12000,     0, MA(3000), ORANGE,  gfx_icon_charger,   gfx_icon_charger_small },
+    { "PINECIL",    19000, 12000, MA(3500), MAGENTA, gfx_icon_soldering, gfx_icon_soldering_small },
+    { "LIPO 1S",     4200,     0, MA(2000), CYAN,    gfx_icon_lipo1,     gfx_icon_lipo1_small },
+    { "LIPO 2S",     8400,     0, MA(2000), CYAN,    gfx_icon_lipo2,     gfx_icon_lipo2_small },
+    { "LIPO 3S",    12600,     0, MA(2000), CYAN,    gfx_icon_lipo3,     gfx_icon_lipo3_small },
+    { "LIPO 4S",    16800,     0, MA(2000), CYAN,    gfx_icon_lipo4,     gfx_icon_lipo4_small },
+    { "5V LOGIC",    5000,     0, MA(1000), GREEN,   gfx_icon_chip,      gfx_icon_chip_small },
+    { "3.3V LOGIC",  3300,     0, MA(500),  YELLOW,  gfx_icon_chip,      gfx_icon_chip_small },
+    { "CUSTOM",         0,     0, MA(500),  WHITE,   gfx_icon_custom,    gfx_icon_custom_small },
 };
 
 #define NUM_PRESETS    (sizeof(presets) / sizeof(presets[0]))
@@ -112,6 +118,10 @@ static const preset_t presets[] = {
 #define X_CURRENT   (126)   /** Right edge of the current */
 #define Y_MESSAGE   (Y_VALUES + FONT_METER_MEDIUM_MAX_GLYPH_HEIGHT + 3)
 #define MESSAGE_MS  (2000)
+#define GRID_COLS   (3)
+#define GRID_X      (6)
+#define GRID_PITCH_X (42)
+#define GRID_PITCH_Y (33)
 #define LIMIT_MARGIN_MA (30)   /** Current within this of the limit... */
 #define LIMIT_SAG_MV    (150)  /** ...and voltage this far below the setting: limiting */
 
@@ -120,7 +130,9 @@ static int32_t ilimit[NUM_PRESETS];         /** Current limit per preset */
 static int32_t custom_mv = DEFAULT_CUSTOM_MV;
 static uint32_t vmax;                       /** Max output voltage given V_in */
 static uint32_t out_mv;
-static bool was_available = true;
+static uint32_t was_available;
+static uint32_t info_mv;
+static void (*number_draw)(ui_item_t *item);
 static uint64_t message_until;              /** Temporary message expiry, 0 = none */
 static bool limiting;                       /** Output held at the current limit */
 
@@ -295,8 +307,8 @@ static uint16_t fill_color(uint16_t color)
 #endif
 }
 
-/** Draw a 2 bits per pixel icon tinted with color, one row at a time */
-static void draw_icon(const uint8_t *mask, uint16_t color)
+/** Draw a size x size, 2 bits per pixel icon tinted with color, one row at a time */
+static void draw_icon(const uint8_t *mask, uint32_t size, uint32_t x0, uint32_t y0, uint16_t color)
 {
     uint16_t shades[4], row[PRESET_ICON_SIZE];
     uint32_t r = color >> 11, g = (color >> 5) & 0x3f, b = color & 0x1f;
@@ -304,12 +316,12 @@ static void draw_icon(const uint8_t *mask, uint16_t color)
         uint16_t c = fill_color((uint16_t) (((r * level / 3) << 11) | ((g * level / 3) << 5) | (b * level / 3)));
         shades[level] = (uint16_t) ((c >> 8) | (c << 8)); /** Sent high byte first */
     }
-    for (uint32_t y = 0; y < PRESET_ICON_SIZE; y++) {
-        const uint8_t *src = &mask[y * PRESET_ICON_SIZE / 4];
-        for (uint32_t x = 0; x < PRESET_ICON_SIZE; x++) {
+    for (uint32_t y = 0; y < size; y++) {
+        const uint8_t *src = &mask[y * size / 4];
+        for (uint32_t x = 0; x < size; x++) {
             row[x] = shades[(src[x / 4] >> (6 - 2 * (x % 4))) & 3];
         }
-        tft_blit(row, PRESET_ICON_SIZE, 1, X_ICON, Y_ICON + y);
+        tft_blit(row, size, 1, x0, y0 + y);
     }
 }
 
@@ -329,6 +341,57 @@ static void draw_bar(void)
     }
 }
 
+/** True when the overview grid is shown: output off and nothing being edited */
+static bool in_overview(void)
+{
+    return !output_enabled() && focused_item() == NULL;
+}
+
+/** One bit per preset, set when the input is high enough for it */
+static uint32_t available_mask(void)
+{
+    uint32_t mask = 0;
+    for (uint8_t i = 0; i < NUM_PRESETS; i++) {
+        if (preset_available(i)) {
+            mask |= 1u << i;
+        }
+    }
+    return mask;
+}
+
+/** Draw the voltage and current items, except on the overview where they are hidden */
+static void number_item_draw(ui_item_t *item)
+{
+    if (!in_overview()) {
+        number_draw(item);
+    }
+}
+
+/** Draw one preset of the overview grid, framed when selected, grey when the input is too low for it */
+static void draw_grid_cell(uint8_t idx)
+{
+    uint32_t x = GRID_X + (idx % GRID_COLS) * GRID_PITCH_X;
+    uint32_t y = 1 + (idx / GRID_COLS) * GRID_PITCH_Y;
+    draw_icon(presets[idx].small_icon, PRESET_ICON_SMALL_SIZE, x, y,
+              preset_available(idx) ? presets[idx].color : DARKGREY);
+    tft_rect(x - 2, y - 1, PRESET_ICON_SMALL_SIZE + 3, GRID_PITCH_Y, idx == cur ? WHITE : BLACK);
+}
+
+/** The line under the overview grid: name and voltage of the selected preset */
+static void draw_info(void)
+{
+    char buf[12];
+    uint32_t mv = preset_mv(cur), h = FONT_FULL_SMALL_MAX_GLYPH_HEIGHT;
+    info_mv = mv;
+    mini_snprintf(buf, sizeof(buf), "%u.%02uV", mv / 1000, (mv % 1000) / 10);
+    uint32_t x = draw_text(FONT_FULL_SMALL, presets[cur].name, 2, Y_MESSAGE, h, presets[cur].color, 0);
+    uint32_t vx = X_CURRENT - text_width(FONT_FULL_SMALL, buf);
+    if (vx > x) {
+        tft_fill(x, Y_MESSAGE, vx - x, h, BLACK);
+    }
+    draw_text(FONT_FULL_SMALL, buf, vx, Y_MESSAGE, h, preset_available(cur) ? WHITE : RED, SCREEN_W);
+}
+
 static void draw_message(const char *msg, uint16_t color)
 {
     draw_text(FONT_FULL_SMALL, msg, 2, Y_MESSAGE, FONT_FULL_SMALL_MAX_GLYPH_HEIGHT, color, SCREEN_W);
@@ -344,7 +407,9 @@ static void flash_message(const char *msg, uint16_t color)
 /** The permanent message line, shown when no temporary message is */
 static void draw_status_message(void)
 {
-    if (limiting && output_enabled()) {
+    if (in_overview()) {
+        draw_info();
+    } else if (limiting && output_enabled()) {
         draw_message("CURRENT LIMITED", YELLOW);
     } else if (!preset_available(cur)) {
         char buf[24];
@@ -367,17 +432,27 @@ static void show_settings(void)
     presets_current.ui.needs_redraw = true;
 }
 
+/** Redraw the overview grid, or the selected preset's screen */
 static void redraw_all(void)
 {
+    message_until = 0;
+    if (in_overview()) {
+        tft_fill(0, 0, SCREEN_W, Y_MESSAGE, BLACK);
+        for (uint8_t i = 0; i < NUM_PRESETS; i++) {
+            draw_grid_cell(i);
+        }
+        draw_info();
+        return;
+    }
     uint32_t x = (SCREEN_W - text_width(FONT_LABEL, presets[cur].name)) / 2;
-    draw_icon(presets[cur].icon, presets[cur].color);
+    tft_fill(0, 0, SCREEN_W, Y_MESSAGE, BLACK);
+    draw_icon(presets[cur].icon, PRESET_ICON_SIZE, X_ICON, Y_ICON, presets[cur].color);
     tft_fill(0, Y_NAME, x, FONT_LABEL_MAX_GLYPH_HEIGHT, BLACK);
     draw_text(FONT_LABEL, presets[cur].name, x, Y_NAME, FONT_LABEL_MAX_GLYPH_HEIGHT, presets[cur].color, SCREEN_W);
     draw_bar();
     if (!output_enabled()) {
         show_settings();
     }
-    message_until = 0;
     draw_status_message();
     presets_voltage.ui.draw(&presets_voltage.ui);
     presets_current.ui.draw(&presets_current.ui);
@@ -421,6 +496,7 @@ static void output_off(void)
 static void set_focus(ui_number_t *item)
 {
     ui_number_t *old = focused_item();
+    bool was_overview = in_overview();
     if (old == item) {
         return;
     }
@@ -434,6 +510,9 @@ static void set_focus(ui_number_t *item)
         /** Editing shows the setting, not the measurement */
         item->value = item == &presets_voltage ? (int32_t) preset_mv(cur) : ilimit[cur];
     }
+    if (in_overview() != was_overview) {
+        redraw_all();
+    }
 }
 
 static void select_preset(uint8_t idx)
@@ -441,11 +520,20 @@ static void select_preset(uint8_t idx)
     if (idx >= NUM_PRESETS) {
         return;
     }
+    bool was_overview = in_overview();
+    uint8_t old = cur;
     set_focus(NULL);
     output_off();
     cur = idx;
     presets_voltage.max = vmax;
-    redraw_all();
+    if (was_overview) {
+        draw_grid_cell(old);
+        draw_grid_cell(cur);
+        message_until = 0;
+        draw_info();
+    } else {
+        redraw_all();
+    }
 }
 
 /****************************************************************************
@@ -525,18 +613,13 @@ static void presets_enable(bool enable)
         pwrctl_enable_vout(true);
     } else {
         pwrctl_enable_vout(false);
-        show_settings();
     }
-    if (limiting) {
-        limiting = false;
-        draw_status_message();
-    }
+    limiting = false;
+    show_settings();
     if (enable) {
         presets_current.color = WHITE;
     }
-    draw_bar();
-    presets_voltage.ui.draw(&presets_voltage.ui);
-    presets_current.ui.draw(&presets_current.ui);
+    redraw_all();
 }
 
 static void voltage_changed(ui_number_t *item)
@@ -583,20 +666,25 @@ static void presets_tick(void)
 
     vmax = (float) pwrctl_calc_vin(v_in_raw) / VIN_VOUT_RATIO + 0.5f;
     presets_voltage.max = vmax;
-    if (!output_enabled() && !focused_item() && presets_voltage.value != (int32_t) preset_mv(cur)) {
-        presets_voltage.value = preset_mv(cur);
-        presets_voltage.ui.draw(&presets_voltage.ui);
-    }
-    bool available = preset_available(cur);
+    uint32_t available = available_mask();
     if (available != was_available) {
+        uint32_t changed = available ^ was_available;
         was_available = available;
-        if (!output_enabled()) {
+        if (in_overview()) {
+            for (uint8_t i = 0; i < NUM_PRESETS; i++) {
+                if (changed & (1u << i)) {
+                    draw_grid_cell(i);
+                }
+            }
+        } else if (!output_enabled()) {
             show_settings();
             presets_voltage.ui.draw(&presets_voltage.ui);
         }
         if (!message_until) {
             draw_status_message();
         }
+    } else if (in_overview() && !message_until && preset_mv(cur) != info_mv) {
+        draw_info();
     }
 
     if (message_until && get_ticks() > message_until) {
@@ -719,8 +807,11 @@ void func_presets_init(uui_t *ui)
     number_init(&presets_voltage);
     presets_voltage.cur_digit = 2; /** Edit whole volts first */
     number_init(&presets_current);
+    number_draw = presets_voltage.ui.draw;
+    presets_voltage.ui.draw = &number_item_draw;
+    presets_current.ui.draw = &number_item_draw;
     presets_current.cur_digit = 1; /** Edit tenths of amps first */
     uui_add_screen(ui, &presets_screen); /** Calls past_restore */
-    was_available = preset_available(cur);
+    was_available = available_mask();
     show_settings();
 }

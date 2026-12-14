@@ -51,6 +51,23 @@ def pixels_in_rows(path, y0, y1, match):
     return count
 
 
+def pixels_in_box(path, x0, y0, x1, y1, match):
+    """Count pixels in the box x0 <= x < x1, y0 <= y < y1 of a PPM screenshot matching match(r, g, b)"""
+    with open(path, "rb") as f:
+        data = f.read()
+    px = data[data.index(b"255\n") + 4:]
+    count = 0
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            r, g, b = px[(y * 128 + x) * 3:(y * 128 + x) * 3 + 3]
+            count += bool(match(r, g, b))
+    return count
+
+
+def white(r, g, b):
+    return r > 230 and g > 230 and b > 230
+
+
 def yellow(r, g, b):
     return r > 180 and g > 180 and b < 80
 
@@ -141,6 +158,27 @@ class PresetsTest(unittest.TestCase):
         self.e.press("right", len(PRESETS) + 5)
         self.assertOutput(PRESETS[CUSTOM][1], self.on())
 
+    # Overview
+
+    def frame_pixels(self, idx):
+        """White pixels on the top edge of the frame of grid cell idx"""
+        path = os.path.join(self.e.tmp, "grid.ppm")
+        self.e.shot(path)
+        x, y = 6 + (idx % 3) * 42, (idx // 3) * 33
+        return pixels_in_box(path, x - 2, y, x + 33, y + 1, white)
+
+    def test_overview_frames_the_selected_preset(self):
+        self.assertGreater(self.frame_pixels(0), 30)
+        self.assertEqual(self.frame_pixels(LIPO_3S), 0)
+        self.e.press("right", LIPO_3S)
+        self.assertEqual(self.frame_pixels(0), 0)
+        self.assertGreater(self.frame_pixels(LIPO_3S), 30)
+        self.assertOutput(12600, self.on())
+        self.assertEqual(self.frame_pixels(LIPO_3S), 0, "the preset screen replaces the overview")
+        self.e.press("on", settle=300)
+        self.assertGreater(self.frame_pixels(LIPO_3S), 30, "back to the overview")
+        self.shot("overview")
+
     # Safety: the voltage cannot change by accident while the output is on
 
     def test_encoder_is_ignored_while_output_on(self):
@@ -218,8 +256,8 @@ class PresetsTest(unittest.TestCase):
         self.select(PINECIL)
         self.e.press("sel")               # edit the limit, tenths of amps digit
         self.e.press("right", 2)          # 3.5 A -> 3.7 A
-        self.e.press("sel")
         self.shot("pinecil_limit_edited")
+        self.e.press("sel")
         self.assertLimit(3700, self.assertOutput(PINECIL_MV, self.on()))
 
     def test_current_limit_edit_while_on(self):
@@ -307,9 +345,9 @@ class PresetsTest(unittest.TestCase):
         self.e.press("right", 3)          # 5 V -> 8 V
         self.e.press("press")             # tenths digit
         self.e.press("right", 5)          # 8.5 V
+        self.shot("custom_8v5")
         self.e.press("sel")               # current limit
         self.e.press("sel")               # done
-        self.shot("custom_8v5")
         self.assertOutput(8500, self.on())
 
     def test_custom_voltage_change_while_on(self):
