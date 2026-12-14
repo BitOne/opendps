@@ -14,7 +14,7 @@ hard to get by accident.
 | Preset | Voltage | Default current limit | Use |
 |---|---|---|---|
 | CHARGER | 12.00 V | 3.00 A | LiPo charger supply |
-| PINECIL | 17.00 V | 3.50 A | Pinecil soldering iron |
+| PINECIL | 12 to 19 V | 3.50 A | Pinecil soldering iron, as much voltage as the input allows |
 | LIPO 1S to 4S | 4.20 V per cell, 4.20 to 16.80 V | 2.00 A | Simulate a charged pack to power RC projects |
 | 5V LOGIC | 5.00 V | 1.00 A | 5 V electronics |
 | 3.3V LOGIC | 3.30 V | 0.50 A | 3.3 V electronics |
@@ -44,6 +44,10 @@ The list lives in `opendps/func_presets.c` (`presets[]`).
 - The DPS can output at most about input / 1.1. A preset above that shows its
   voltage in red with the input it needs, and ON is refused. The presets are
   chosen to all work from a 19 V laptop supply (17.3 V max out).
+- PINECIL has a range instead of a fixed voltage. It gives as much as the
+  input allows, in 0.1 V steps, up to 19 V. ON is refused below 12 V. The
+  voltage is picked when the output is switched on and does not change until
+  it is switched off.
 
 ## Building and flashing
 

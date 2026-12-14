@@ -34,6 +34,10 @@
  *  - ON/OFF: switch the output on with the selected preset. Refused when the
  *    input supply is too low for the preset voltage.
  *
+ * A preset can have a voltage range instead of a fixed voltage: it then gives
+ * as much as the input supply allows, up to its maximum. The voltage is picked
+ * when the output is switched on and stays fixed until it is switched off.
+ *
  * The current limit is a constant current limit, as in the stock CC mode: the
  * output holds the current at the limit and the voltage drops, shown by the
  * current turning yellow and a CURRENT LIMITED message. Limits are kept per
@@ -63,6 +67,7 @@
 typedef struct {
     const char *name;   /** Upper case letters, digits, '.', '/', '-' and space */
     uint32_t mv;        /** Output voltage, ignored for the Custom preset */
+    uint32_t min_mv;
     uint32_t ma;        /** Default current limit */
     uint16_t color;
     const uint8_t *icon; /** 48x48, 2 bits per pixel, see gen_preset_icons.py */
@@ -72,15 +77,15 @@ typedef struct {
 
 /** The presets. M1 selects the first one, M2 the second, Custom must be last. */
 static const preset_t presets[] = {
-    { "CHARGER",    12000, MA(3000), ORANGE,  gfx_icon_charger },
-    { "PINECIL",    17000, MA(3500), MAGENTA, gfx_icon_soldering },
-    { "LIPO 1S",     4200, MA(2000), CYAN,    gfx_icon_lipo1 },
-    { "LIPO 2S",     8400, MA(2000), CYAN,    gfx_icon_lipo2 },
-    { "LIPO 3S",    12600, MA(2000), CYAN,    gfx_icon_lipo3 },
-    { "LIPO 4S",    16800, MA(2000), CYAN,    gfx_icon_lipo4 },
-    { "5V LOGIC",    5000, MA(1000), GREEN,   gfx_icon_chip },
-    { "3.3V LOGIC",  3300, MA(500),  YELLOW,  gfx_icon_chip },
-    { "CUSTOM",         0, MA(500),  WHITE,   gfx_icon_custom },
+    { "CHARGER",    12000,     0, MA(3000), ORANGE,  gfx_icon_charger },
+    { "PINECIL",    19000, 12000, MA(3500), MAGENTA, gfx_icon_soldering },
+    { "LIPO 1S",     4200,     0, MA(2000), CYAN,    gfx_icon_lipo1 },
+    { "LIPO 2S",     8400,     0, MA(2000), CYAN,    gfx_icon_lipo2 },
+    { "LIPO 3S",    12600,     0, MA(2000), CYAN,    gfx_icon_lipo3 },
+    { "LIPO 4S",    16800,     0, MA(2000), CYAN,    gfx_icon_lipo4 },
+    { "5V LOGIC",    5000,     0, MA(1000), GREEN,   gfx_icon_chip },
+    { "3.3V LOGIC",  3300,     0, MA(500),  YELLOW,  gfx_icon_chip },
+    { "CUSTOM",         0,     0, MA(500),  WHITE,   gfx_icon_custom },
 };
 
 #define NUM_PRESETS    (sizeof(presets) / sizeof(presets[0]))
@@ -114,6 +119,7 @@ static uint8_t cur;                         /** Selected preset */
 static int32_t ilimit[NUM_PRESETS];         /** Current limit per preset */
 static int32_t custom_mv = DEFAULT_CUSTOM_MV;
 static uint32_t vmax;                       /** Max output voltage given V_in */
+static uint32_t out_mv;
 static bool was_available = true;
 static uint64_t message_until;              /** Temporary message expiry, 0 = none */
 static bool limiting;                       /** Output held at the current limit */
@@ -203,19 +209,35 @@ ui_screen_t presets_screen = {
  * Helpers
  */
 
+static bool output_enabled(void)
+{
+    return presets_screen.is_enabled;
+}
+
+/** The voltage a preset would give now. A preset with a min_mv gives as much
+ *  as the input allows, in 100 mV steps, between min_mv and mv. */
+static uint32_t preset_target_mv(uint8_t idx)
+{
+    if (idx == PRESET_CUSTOM) {
+        return (uint32_t) custom_mv;
+    }
+    if (presets[idx].min_mv && vmax < presets[idx].mv) {
+        uint32_t mv = vmax / 100 * 100;
+        return mv > presets[idx].min_mv ? mv : presets[idx].min_mv;
+    }
+    return presets[idx].mv;
+}
+
+/** The voltage of a preset: the one set while the output is on, so a sagging
+ *  input does not change it, else the one it would give now */
 static uint32_t preset_mv(uint8_t idx)
 {
-    return idx == PRESET_CUSTOM ? (uint32_t) custom_mv : presets[idx].mv;
+    return idx == cur && output_enabled() ? out_mv : preset_target_mv(idx);
 }
 
 static bool preset_available(uint8_t idx)
 {
-    return preset_mv(idx) <= vmax;
-}
-
-static bool output_enabled(void)
-{
-    return presets_screen.is_enabled;
+    return (presets[idx].min_mv ? presets[idx].min_mv : preset_mv(idx)) <= vmax;
 }
 
 static ui_number_t *focused_item(void)
@@ -495,7 +517,8 @@ static bool presets_handle_event(event_t event)
 static void presets_enable(bool enable)
 {
     if (enable) {
-        (void) pwrctl_set_vout(preset_mv(cur));
+        out_mv = preset_target_mv(cur);
+        (void) pwrctl_set_vout(out_mv);
         (void) pwrctl_set_iout(ilimit[cur]);  /** Constant current limit, in hardware */
         (void) pwrctl_set_ilimit(0xFFFF);     /** Prevent OCP from switching the output off */
         (void) pwrctl_set_vlimit(0xFFFF);     /** Prevent OVP from firing */
@@ -522,7 +545,8 @@ static void voltage_changed(ui_number_t *item)
     if (cur == PRESET_CUSTOM) {
         custom_mv = item->value;
         if (output_enabled()) {
-            (void) pwrctl_set_vout(custom_mv);
+            out_mv = custom_mv;
+            (void) pwrctl_set_vout(out_mv);
         }
         presets_voltage.color = preset_available(cur) ? presets[cur].color : RED;
         draw_status_message();
@@ -559,6 +583,10 @@ static void presets_tick(void)
 
     vmax = (float) pwrctl_calc_vin(v_in_raw) / VIN_VOUT_RATIO + 0.5f;
     presets_voltage.max = vmax;
+    if (!output_enabled() && !focused_item() && presets_voltage.value != (int32_t) preset_mv(cur)) {
+        presets_voltage.value = preset_mv(cur);
+        presets_voltage.ui.draw(&presets_voltage.ui);
+    }
     bool available = preset_available(cur);
     if (available != was_available) {
         was_available = available;

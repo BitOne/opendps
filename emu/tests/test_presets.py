@@ -17,7 +17,7 @@ BINARY = sys.argv.pop(1) if len(sys.argv) > 1 else "./dpsemu"
 # (name, output mV, default current limit mA), in encoder order
 PRESETS = [
     ("CHARGER", 12000, 3000),
-    ("PINECIL", 17000, 3500),
+    ("PINECIL", 17200, 3500),
     ("LIPO 1S", 4200, 2000),
     ("LIPO 2S", 8400, 2000),
     ("LIPO 3S", 12600, 2000),
@@ -30,8 +30,9 @@ CUSTOM = len(PRESETS) - 1
 PINECIL = 1
 LIPO_3S = 4
 LIPO_4S = 5
-PINECIL_MV = 17000
-# The DPS is powered from a 19 V laptop supply: 17.3 V max out
+# The DPS is powered from a 19 V laptop supply: 17.27 V max out, so the
+# Pinecil preset (12 V to 19 V) gives 17.2 V
+PINECIL_MV = 17200
 VIN_MV = 19000
 # DPS3005 current DAC: 0.653 LSB per mA, ~1.5 mA per LSB
 I_TOLERANCE_MA = 3
@@ -190,6 +191,27 @@ class PresetsTest(unittest.TestCase):
         self.select(LIPO_4S)
         self.assertOutput(16800, self.on())
 
+    def test_pinecil_gives_as_much_as_the_input_allows(self):
+        self.select(PINECIL)
+        self.e.vin(24000)                 # 21.8 V max out: capped at 19 V
+        self.assertOutput(19000, self.on())
+        self.e.press("on", settle=300)
+        self.e.vin(16000)                 # 14.5 V max out
+        self.assertOutput(14500, self.on())
+        self.e.press("on", settle=300)
+        self.e.vin(13000)                 # 11.8 V max out: below the 12 V floor
+        self.assertOff(self.on())
+        self.shot("pinecil_input_too_low")
+
+    def test_pinecil_voltage_stays_while_on(self):
+        self.select(PINECIL)
+        self.assertOutput(PINECIL_MV, self.on())
+        self.e.vin(VIN_MV + 2000)
+        self.e.wait(300)
+        self.assertOutput(PINECIL_MV)
+        self.e.press("on", settle=300)
+        self.assertOutput(19000, self.on())
+
     # Current limit
 
     def test_current_limit_edit_applies_and_keeps_voltage(self):
@@ -226,10 +248,10 @@ class PresetsTest(unittest.TestCase):
     def test_current_is_held_at_the_limit(self):
         self.select(PINECIL)
         self.on()
-        self.e.load(10)                   # 1.7 A, under the 3.5 A limit
+        self.e.load(10)                   # 1.72 A, under the 3.5 A limit
         s = self.assertOutput(PINECIL_MV)
         self.assertEqual(s["cc"], 0, s)
-        self.assertAlmostEqual(s["iout_ma"], 1700, delta=5)
+        self.assertAlmostEqual(s["iout_ma"], PINECIL_MV / 10, delta=5)
         self.assertEqual(self.message_line(yellow), 0)
         self.e.load(4)                    # 4.25 A wanted: held at 3.5 A, voltage drops
         s = self.e.state()
