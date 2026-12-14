@@ -21,3 +21,4 @@ esp8266-proxy/private_ssid_config.h
 .*.swp
 .*.swo
 /dpsctl.egg-info
+emu/dpsemu.log

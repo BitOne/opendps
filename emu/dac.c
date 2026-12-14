@@ -1,3 +1,4 @@
 #include <stdint.h>
-uint32_t DAC_DHR12R1;
-uint32_t DAC_DHR12R2;
+#include "dac.h"
+volatile uint32_t emu_dac_dhr12r1;
+volatile uint32_t emu_dac_dhr12r2;

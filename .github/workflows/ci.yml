@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  firmware:
+    name: Firmware (${{ matrix.model }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [DPS5005, DPS3005]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch libopencm3
+        run: git submodule update --init --depth 1 libopencm3
+      - name: Install toolchain
+        run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi
+      - name: Build libopencm3
+        run: make -C libopencm3 TARGETS=stm32/f1 -j"$(nproc)"
+      - name: Build firmware
+        run: |
+          make -C opendps MODEL=${{ matrix.model }} bin
+          arm-none-eabi-size opendps/opendps_${{ matrix.model }}.elf
+      - name: Build bootloader
+        run: make -C dpsboot MODEL=${{ matrix.model }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: opendps_${{ matrix.model }}
+          path: opendps/opendps_${{ matrix.model }}.bin
+
+  emulator:
+    name: Emulator
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y gcc-multilib python3-serial
+      - name: Build emulator
+        run: make -C emu
+      - name: Smoke test with dpsctl
+        run: emu/smoke_test.sh

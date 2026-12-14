@@ -44,7 +44,7 @@ void hw_init(void)
 void hw_get_adc_values(uint16_t *i_out_raw, uint16_t *v_in_raw, uint16_t *v_out_raw)
 {
     *i_out_raw = 0;
-    *v_in_raw = 0;
+    *v_in_raw = 1788; /** ~30 V input with the default calibration, so V_out can be set */
     *v_out_raw = 0;
 }
 
@@ -52,8 +52,9 @@ void hw_get_adc_values(uint16_t *i_out_raw, uint16_t *v_in_raw, uint16_t *v_out_
   * @brief Initialize TIM4 that drives the backlight of the TFT
   * @retval None
   */
-void hw_enable_backlight(void)
+void hw_enable_backlight(uint8_t brightness)
 {
+    (void) brightness;
 }
 
 /**
@@ -118,4 +119,13 @@ void hw_set_voltage_dac(uint16_t v_dac)
 void hw_set_current_dac(uint16_t i_dac)
 {
     (void) i_dac;
+}
+
+/**
+  * @brief Set the UART baud rate, nothing to do in the emulator
+  * @retval None
+  */
+void hw_set_baudrate(uint32_t baud)
+{
+    (void) baud;
 }
