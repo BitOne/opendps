@@ -67,6 +67,9 @@
 #include "opendps.h"
 #include "settings_calibration.h"
 #include "my_assert.h"
+#ifdef CONFIG_PRESETS_ENABLE
+#include "func_presets.h"
+#endif // CONFIG_PRESETS_ENABLE
 #ifdef CONFIG_CV_ENABLE
 #include "func_cv.h"
 #endif // CONFIG_CV_ENABLE
@@ -456,6 +459,9 @@ static void ui_init(void)
 
     /** Initialise the function screens */
     uui_init(&func_ui, &g_past);
+#ifdef CONFIG_PRESETS_ENABLE
+    func_presets_init(&func_ui);
+#endif // CONFIG_PRESETS_ENABLE
 #ifdef CONFIG_CV_ENABLE
     func_cv_init(&func_ui);
 #endif // CONFIG_CV_ENABLE

@@ -7,12 +7,17 @@ on:
 
 jobs:
   firmware:
-    name: Firmware (${{ matrix.model }})
+    name: Firmware (${{ matrix.model }}${{ matrix.flags && ', stock functions' || '' }})
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         model: [DPS5005, DPS3005]
+        flags: ['']
+        include:
+          - model: DPS5005
+            flags: PRESETS_ENABLE=0 CV_ENABLE=1 CC_ENABLE=1 CL_ENABLE=1 FUNCGEN_ENABLE=1
+            suffix: -stock-functions
     steps:
       - uses: actions/checkout@v4
       - name: Fetch libopencm3
@@ -23,13 +28,13 @@ jobs:
         run: make -C libopencm3 TARGETS=stm32/f1 -j"$(nproc)"
       - name: Build firmware
         run: |
-          make -C opendps MODEL=${{ matrix.model }} bin
+          make -C opendps MODEL=${{ matrix.model }} ${{ matrix.flags }} bin
           arm-none-eabi-size opendps/opendps_${{ matrix.model }}.elf
       - name: Build bootloader
         run: make -C dpsboot MODEL=${{ matrix.model }}
       - uses: actions/upload-artifact@v4
         with:
-          name: opendps_${{ matrix.model }}
+          name: opendps_${{ matrix.model }}${{ matrix.suffix }}
           path: opendps/opendps_${{ matrix.model }}.bin
 
   emulator:
@@ -51,3 +56,19 @@ jobs:
           name: emulator-screenshots
           path: screenshots/
           if-no-files-found: ignore
+
+  emulator-upstream:
+    name: Emulator self test on upstream OpenDPS
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out unmodified upstream OpenDPS
+        uses: actions/checkout@v4
+        with:
+          repository: kanflo/opendps
+          ref: 565f776371f2a68141aa4bb2c73c7ff5e7640d2e
+          path: upstream
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y gcc-multilib python3-serial
+      - name: Stock tests against upstream firmware sources
+        run: make -C emu test-stock FW_DIR="$GITHUB_WORKSPACE/upstream/opendps"

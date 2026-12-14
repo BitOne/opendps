@@ -1,5 +1,5 @@
 obj/
-obj-stock/
+obj-stock-*/
 dpsemu
 dpsemu-stock
 tests/__pycache__/

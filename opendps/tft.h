@@ -30,7 +30,8 @@ typedef enum
     FONT_FULL_SMALL,
     FONT_METER_SMALL,
     FONT_METER_MEDIUM,
-    FONT_METER_LARGE
+    FONT_METER_LARGE,
+    FONT_LABEL /** Upper case labels, used by the presets screen */
 } tft_font_size_t;
 
 /**

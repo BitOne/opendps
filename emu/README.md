@@ -7,9 +7,11 @@ converted with the model's factory calibration. Tests therefore check the
 voltage that would appear on the output terminals, not what the UI claims.
 
 ```
-make                 # ./dpsemu: DPS3005 with the CV and CC functions
-make test            # emulator tests (tests/test_stock.py) and dpsctl smoke test
-make FW_DIR=<dir>    # build from another firmware tree
+make                 # ./dpsemu: DPS3005 with the presets firmware
+make test            # presets tests, then the stock tests below
+make stock           # ./dpsemu-stock: the CV and CC functions
+make test-stock FW_DIR=<unmodified opendps/opendps tree>
+                     # emulator self test against stock OpenDPS
 ./dpsemu -u          # interactive: real time, UDP comms on port 5005 for dpsctl
 ```
 
