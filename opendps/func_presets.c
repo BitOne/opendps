@@ -367,14 +367,29 @@ static void number_item_draw(ui_item_t *item)
     }
 }
 
-/** Draw one preset of the overview grid, framed when selected, grey when the input is too low for it */
+/** Draw the frame around one preset of the overview grid */
+static void draw_grid_frame(uint8_t idx, uint16_t color)
+{
+    uint32_t x = GRID_X + (idx % GRID_COLS) * GRID_PITCH_X;
+    uint32_t y = 1 + (idx / GRID_COLS) * GRID_PITCH_Y;
+    tft_rect(x - 2, y - 1, PRESET_ICON_SMALL_SIZE + 3, GRID_PITCH_Y, color);
+}
+
+/**
+ * Draw one preset of the overview grid, grey when the input is too low for it.
+ * Frames of cells in the same column share a line, so the frame of the
+ * selected preset is drawn again last to keep it whole.
+ */
 static void draw_grid_cell(uint8_t idx)
 {
     uint32_t x = GRID_X + (idx % GRID_COLS) * GRID_PITCH_X;
     uint32_t y = 1 + (idx / GRID_COLS) * GRID_PITCH_Y;
     draw_icon(presets[idx].small_icon, PRESET_ICON_SMALL_SIZE, x, y,
               preset_available(idx) ? presets[idx].color : DARKGREY);
-    tft_rect(x - 2, y - 1, PRESET_ICON_SMALL_SIZE + 3, GRID_PITCH_Y, idx == cur ? WHITE : BLACK);
+    if (idx != cur) {
+        draw_grid_frame(idx, BLACK);
+    }
+    draw_grid_frame(cur, WHITE);
 }
 
 /** The line under the overview grid: name and voltage of the selected preset */

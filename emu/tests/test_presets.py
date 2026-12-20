@@ -160,15 +160,16 @@ class PresetsTest(unittest.TestCase):
 
     # Overview
 
-    def frame_pixels(self, idx):
-        """White pixels on the top edge of the frame of grid cell idx"""
+    def frame_pixels(self, idx, edge=0):
+        """White pixels on the top edge of the frame of grid cell idx, or on its bottom edge with edge=33"""
         path = os.path.join(self.e.tmp, "grid.ppm")
         self.e.shot(path)
-        x, y = 6 + (idx % 3) * 42, (idx // 3) * 33
+        x, y = 6 + (idx % 3) * 42, (idx // 3) * 33 + edge
         return pixels_in_box(path, x - 2, y, x + 33, y + 1, white)
 
     def test_overview_frames_the_selected_preset(self):
         self.assertGreater(self.frame_pixels(0), 30)
+        self.assertGreater(self.frame_pixels(0, 33), 30, "the cell below does not erase the bottom edge")
         self.assertEqual(self.frame_pixels(LIPO_3S), 0)
         self.e.press("right", LIPO_3S)
         self.assertEqual(self.frame_pixels(0), 0)
@@ -177,6 +178,7 @@ class PresetsTest(unittest.TestCase):
         self.assertEqual(self.frame_pixels(LIPO_3S), 0, "the preset screen replaces the overview")
         self.e.press("on", settle=300)
         self.assertGreater(self.frame_pixels(LIPO_3S), 30, "back to the overview")
+        self.assertGreater(self.frame_pixels(LIPO_3S, 33), 30, "the whole frame is back")
         self.shot("overview")
 
     # Safety: the voltage cannot change by accident while the output is on
