@@ -793,7 +793,7 @@ def do_calibration(comms, args):
     if step is None:
         input_voltage_mv = calibrate_input_voltage(comms, args)
         v_dac_k, v_dac_c, v_adc_k, v_adc_c = calibrate_output_voltage(comms, args)
-        calibrate_output_current(comms, args, input_voltage_mv, v_dac_k, v_dac_c, v_adc_k)
+        calibrate_output_current(comms, args, input_voltage_mv, v_dac_k, v_dac_c, v_adc_k, v_adc_c)
     elif step == 1:
         calibrate_input_voltage(comms, args)
     elif step == 2:
@@ -805,7 +805,7 @@ def do_calibration(comms, args):
         cal = data['cal']
         input_voltage_mv = get_average_calibration_result(comms, 'vin_adc') * float(cal['VIN_ADC_K']) + float(cal['VIN_ADC_C'])
         print("Using stored voltage calibration, detected input voltage: {:.0f} mV".format(input_voltage_mv))
-        calibrate_output_current(comms, args, input_voltage_mv, float(cal['V_DAC_K']), float(cal['V_DAC_C']), float(cal['V_ADC_K']))
+        calibrate_output_current(comms, args, input_voltage_mv, float(cal['V_DAC_K']), float(cal['V_DAC_C']), float(cal['V_ADC_K']), float(cal['V_ADC_C']))
 
     # Change to the main screen
     communicate(comms, create_change_screen(protocol.CHANGE_SCREEN_MAIN), args, quiet=True)
@@ -907,8 +907,14 @@ def calibrate_output_voltage(comms, args):
     # if the output is non-linear
     max_v_dac = max(output_dac)
 
-    # If the gradient is near zero then we know this is our maximum
+    first_point = 0
     for x in range(len(output_gradient)):
+        if output_gradient[x] > 0.1:
+            first_point = x
+            break
+
+    # If the gradient is near zero then we know this is our maximum
+    for x in range(first_point + 1, len(output_gradient)):
         if output_gradient[x] < 0.1:
             max_v_dac = output_dac[x-1]  # Use the one before this
             break
@@ -1002,7 +1008,7 @@ def calibrate_output_voltage(comms, args):
     return v_dac_k, v_dac_c, v_adc_k, v_adc_c
 
 
-def calibrate_output_current(comms, args, input_voltage_mv, v_dac_k, v_dac_c, v_adc_k):
+def calibrate_output_current(comms, args, input_voltage_mv, v_dac_k, v_dac_c, v_adc_k, v_adc_c):
     """
     Calibration step 3: output current calibration (A_ADC) followed by
     constant current calibration (A_DAC).
@@ -1041,7 +1047,7 @@ def calibrate_output_current(comms, args, input_voltage_mv, v_dac_k, v_dac_c, v_
         time.sleep(1)  # Wait for the DPS output to settle
 
         # Add these readings to our array
-        calibration_i_out.append((get_average_calibration_result(comms, 'vout_adc') * v_adc_k + v_dac_c) / load_resistance)
+        calibration_i_out.append((get_average_calibration_result(comms, 'vout_adc') * v_adc_k + v_adc_c) / load_resistance)
         calibration_a_adc.append(get_average_calibration_result(comms, 'iout_adc'))
         print(".", end='')
     print(" Done")
