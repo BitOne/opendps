@@ -604,6 +604,22 @@ void opendps_lock(bool lock)
     }
 }
 
+#if defined(CONFIG_SPLASH_SCREEN) || defined(CONFIG_THERMAL_LOCKOUT)
+/**
+  * @brief Redraw the whole function screen after the display was cleared,
+  *        including what the screen draws itself when activated
+  * @retval none
+  */
+static void redraw_function_screen(void)
+{
+    ui_screen_t *screen = current_ui->screens[current_ui->cur_screen];
+    uui_refresh(current_ui, true);
+    if (screen->activated) {
+        screen->activated();
+    }
+}
+#endif // CONFIG_SPLASH_SCREEN || CONFIG_THERMAL_LOCKOUT
+
 #ifdef CONFIG_THERMAL_LOCKOUT
 /**
   * @brief Lock or unlock the UI due to a temperature alarm
@@ -627,7 +643,7 @@ void opendps_temperature_lock(bool lock)
             tft_clear();
             uui_show(current_ui, true);
             uui_show(&main_ui, true);
-            uui_refresh(current_ui, true);
+            redraw_function_screen();
             uui_refresh(&main_ui, true);
         }
     }
@@ -873,12 +889,36 @@ bool opendps_change_screen(uint8_t screen_id)
 
 #ifdef CONFIG_SPLASH_SCREEN
 /**
-  * @brief Draw splash screen
+  * @brief Draw a line of small text centered on the screen
+  * @param str the text
+  * @param y bottom of the text
+  * @retval none
+  */
+static void ui_draw_centered(const char *str, uint32_t y)
+{
+    uint32_t w, h;
+    tft_get_string_metrics(FONT_FULL_SMALL, str, &w, &h);
+    (void) tft_puts(FONT_FULL_SMALL, str, (ui_width - w) / 2, y, w, h, WHITE, false);
+}
+
+/**
+  * @brief Draw splash screen: the logo, the fork name and the commit the
+  *        firmware was built from (the part of GIT_VERSION after "-g")
   * @retval none
   */
 static void ui_draw_splash_screen(void)
 {
-    tft_blit((uint16_t*) logo, logo_width, logo_height, (ui_width-logo_width)/2, (ui_height-logo_height)/2);
+    uint32_t y = (ui_height - logo_height) / 2 - 10;
+    tft_blit((uint16_t*) logo, logo_width, logo_height, (ui_width-logo_width)/2, y);
+    y += logo_height + 6 + FONT_FULL_SMALL_MAX_GLYPH_HEIGHT;
+    ui_draw_centered("BitOne fork", y);
+#ifdef GIT_VERSION
+    const char *version = GIT_VERSION;
+    for (const char *p = GIT_VERSION; (p = strstr(p, "-g")) != NULL; p += 2) {
+        version = p + 2;
+    }
+    ui_draw_centered(version, y + 4 + FONT_FULL_SMALL_MAX_GLYPH_HEIGHT);
+#endif // GIT_VERSION
 }
 #endif // CONFIG_SPLASH_SCREEN
 
@@ -1109,7 +1149,7 @@ int main(int argc, char const *argv[])
     hw_enable_backlight(last_tft_brightness);
     delay_ms(750);
     tft_clear();
-    uui_refresh(current_ui, true);
+    redraw_function_screen();
 #endif // CONFIG_SPLASH_SCREEN
 #ifdef CONFIG_WDOG
     wdog_init();
