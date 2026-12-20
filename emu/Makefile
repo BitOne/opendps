@@ -17,7 +17,7 @@ EXTRA_SRCS ?= func_presets.c font-label.c gfx-presets.c gfx-preset_icons.c
 CFLAGS = -m32 -g -O0 -Wall -I. -I$(FW_DIR) -D$(MODEL) -DDPS_EMULATOR -DCONFIG_SERIAL_PROTOCOL \
          -Ddbg_printf=printf -DCOLOR_INPUT=WHITE -DCOLOR_VOLTAGE=WHITE -DCOLOR_AMPERAGE=WHITE \
          -DCONFIG_DEFAULT_VOUT=5000 -DCONFIG_DEFAULT_ILIMIT=500 -DCONFIG_POWER_COLORED \
-         -DGIT_VERSION=\"emu\" -DCOLORSPACE=0 -Wno-missing-braces $(FUNC_FLAGS)
+         -DGIT_VERSION=\"emu\" -DCOLORSPACE=0 -DCONFIG_SPLASH_SCREEN -Wno-missing-braces $(FUNC_FLAGS)
 
 vpath %.c $(FW_DIR)
 
