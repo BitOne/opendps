@@ -25,18 +25,20 @@
  * dialed in, so the right voltage is always one click away and the wrong one
  * is hard to get by accident.
  *
- * With the output off, an overview shows every preset as a small icon in a
- * grid, with the selected one framed and its name and voltage below. With the
- * output on, or while editing, the selected preset fills the screen with a
- * big icon, its voltage and its current.
+ * The grid shows every preset as a small icon, with the selected one framed
+ * and its name and voltage below. SET opens the selected preset: it fills the
+ * screen with a big icon, its voltage and its current.
  *
- *  - Encoder (output off): move through the presets. Nothing happens while
- *    the output is on, so a knock on the knob cannot change the voltage.
- *  - M1 / M2: jump to the first / second preset. If the output is on it is
- *    switched off first.
- *  - SEL: edit the current limit (and the voltage, for the Custom preset only).
- *    Press the encoder to move between digits, SEL again to finish.
- *  - ON/OFF: switch the output on with the selected preset. Refused when the
+ *  - Encoder, on the grid: move through the presets.
+ *  - SET: open the selected preset, or go back to the grid. Refused while the
+ *    output is on.
+ *  - Encoder, in an open preset with the output off: change the current limit
+ *    (and the voltage, for the Custom preset only). Press the encoder to move
+ *    to the next digit. Nothing happens while the output is on, so a knock on
+ *    the knob cannot change a setting.
+ *  - M1 / M2: jump to the first / second preset, in the grid or in the open
+ *    preset. If the output is on it is switched off first.
+ *  - ON/OFF: switch the output on, only in an open preset. Refused when the
  *    input supply is too low for the preset voltage.
  *
  * A preset can have a voltage range instead of a fixed voltage: it then gives
@@ -46,7 +48,9 @@
  * The current limit is a constant current limit, as in the stock CC mode: the
  * output holds the current at the limit and the voltage drops, shown by the
  * current turning yellow and a CURRENT LIMITED message. Limits are kept per
- * preset, along with the Custom voltage and the last used preset, in flash.
+ * preset, along with the Custom voltage, in flash. The selected preset is not
+ * saved: the unit always starts on the first preset, so switching on another
+ * preset writes nothing to flash.
  */
 
 #include <stdint.h>
@@ -102,7 +106,6 @@ static const preset_t presets[] = {
 
 /** Flash (past) units */
 #define SCREEN_ID       (6)
-#define PAST_PRESET     ((SCREEN_ID << 24) | 0x00)
 #define PAST_CUSTOM_MV  ((SCREEN_ID << 24) | 0x01)
 #define PAST_ILIMIT(i)  ((SCREEN_ID << 24) | (0x10 + (i)))
 
@@ -133,6 +136,7 @@ static uint32_t out_mv;
 static uint32_t was_available;
 static uint32_t info_mv;
 static void (*number_draw)(ui_item_t *item);
+static bool opened;
 static uint64_t message_until;              /** Temporary message expiry, 0 = none */
 static bool limiting;                       /** Output held at the current limit */
 
@@ -341,10 +345,10 @@ static void draw_bar(void)
     }
 }
 
-/** True when the overview grid is shown: output off and nothing being edited */
+/** True when the grid is shown */
 static bool in_overview(void)
 {
-    return !output_enabled() && focused_item() == NULL;
+    return !opened;
 }
 
 /** One bit per preset, set when the input is high enough for it */
@@ -508,26 +512,54 @@ static void output_off(void)
     }
 }
 
+/**
+ * Give the encoder to one number item, or to none. Settings are saved to flash
+ * when an item loses it, and only the values that changed are written. This
+ * never redraws the whole screen: a full redraw takes tens of milliseconds on
+ * the DPS, and one button press must do at most one before the main loop
+ * kicks the watchdog.
+ */
 static void set_focus(ui_number_t *item)
 {
     ui_number_t *old = focused_item();
-    bool was_overview = in_overview();
     if (old == item) {
         return;
     }
     if (old) {
         MCALL(old, lost_focus);
+        old->ui.needs_redraw = true;
         save_settings();
     }
     if (item) {
         presets_screen.cur_item = item == &presets_voltage ? 0 : 1;
         MCALL(item, got_focus);
-        /** Editing shows the setting, not the measurement */
         item->value = item == &presets_voltage ? (int32_t) preset_mv(cur) : ilimit[cur];
+        item->ui.needs_redraw = true;
     }
-    if (in_overview() != was_overview) {
-        redraw_all();
-    }
+}
+
+/** Start editing the open preset: the Custom voltage, or the current limit */
+static void start_editing(void)
+{
+    presets_voltage.cur_digit = 2;
+    presets_current.cur_digit = 1;
+    set_focus(cur == PRESET_CUSTOM ? &presets_voltage : &presets_current);
+}
+
+/** Show the selected preset in full screen, ready to edit */
+static void open_preset(void)
+{
+    opened = true;
+    start_editing();
+    redraw_all();
+}
+
+/** Go back to the grid, saving what was edited */
+static void close_preset(void)
+{
+    set_focus(NULL);
+    opened = false;
+    redraw_all();
 }
 
 static void select_preset(uint8_t idx)
@@ -535,19 +567,19 @@ static void select_preset(uint8_t idx)
     if (idx >= NUM_PRESETS) {
         return;
     }
-    bool was_overview = in_overview();
     uint8_t old = cur;
-    set_focus(NULL);
     output_off();
+    set_focus(NULL);
     cur = idx;
     presets_voltage.max = vmax;
-    if (was_overview) {
+    if (opened) {
+        start_editing();
+        redraw_all();
+    } else {
         draw_grid_cell(old);
         draw_grid_cell(cur);
         message_until = 0;
         draw_info();
-    } else {
-        redraw_all();
     }
 }
 
@@ -560,11 +592,10 @@ static bool presets_handle_event(event_t event)
     switch (event) {
         case event_rot_left:
         case event_rot_right:
-            if (focused_item()) {
-                return false; /** The number item edits its value */
-            }
             if (output_enabled()) {
                 flash_message("TURN OFF TO CHANGE", YELLOW);
+            } else if (opened) {
+                return false;
             } else if (event == event_rot_left && cur > 0) {
                 select_preset(cur - 1);
             } else if (event == event_rot_right && cur < PRESET_CUSTOM) {
@@ -572,9 +603,19 @@ static bool presets_handle_event(event_t event)
             }
             return true;
 
-        case event_rot_press:
-            /** Moves between digits when editing, ignored otherwise */
-            return focused_item() == NULL;
+        case event_rot_press: {
+            ui_number_t *f = focused_item();
+            if (f == NULL) {
+                return true;
+            }
+            if (cur == PRESET_CUSTOM && f->cur_digit == 0) {
+                ui_number_t *next = f == &presets_voltage ? &presets_current : &presets_voltage;
+                next->cur_digit = next->num_digits + next->num_decimals - 1;
+                set_focus(next);
+                return true;
+            }
+            return false;
+        }
 
         case event_button_m1:
             select_preset(PRESET_M1);
@@ -584,28 +625,27 @@ static bool presets_handle_event(event_t event)
             select_preset(PRESET_M2);
             return true;
 
-        case event_button_sel: {
-            ui_number_t *f = focused_item();
-            if (f == NULL) {
-                set_focus(cur == PRESET_CUSTOM ? &presets_voltage : &presets_current);
-            } else if (f == &presets_voltage) {
-                set_focus(&presets_current);
+        case event_button_sel:
+            if (output_enabled()) {
+                flash_message("TURN OFF FIRST", YELLOW);
+            } else if (opened) {
+                close_preset();
             } else {
-                set_focus(NULL);
-                if (!output_enabled()) {
-                    show_settings();
-                }
+                open_preset();
             }
             return true;
-        }
 
         case event_button_enable:
             if (!output_enabled()) {
-                set_focus(NULL);
+                if (!opened) {
+                    flash_message("PRESS SET FIRST", YELLOW);
+                    return true;
+                }
                 if (!preset_available(cur)) {
                     flash_message("INPUT TOO LOW", RED);
                     return true;
                 }
+                set_focus(NULL);
             }
             return false; /** uui toggles the output, then calls presets_enable() */
 
@@ -620,6 +660,7 @@ static bool presets_handle_event(event_t event)
 static void presets_enable(bool enable)
 {
     if (enable) {
+        set_focus(NULL);
         out_mv = preset_target_mv(cur);
         (void) pwrctl_set_vout(out_mv);
         (void) pwrctl_set_iout(ilimit[cur]);  /** Constant current limit, in hardware */
@@ -633,8 +674,17 @@ static void presets_enable(bool enable)
     show_settings();
     if (enable) {
         presets_current.color = WHITE;
+    } else if (opened) {
+        start_editing();
     }
-    redraw_all();
+    if (opened) {
+        message_until = 0;
+        draw_bar();
+        draw_status_message();
+    } else if (enable) {
+        opened = true;
+        redraw_all();
+    }
 }
 
 static void voltage_changed(ui_number_t *item)
@@ -725,7 +775,6 @@ static void presets_tick(void)
 
 static void past_save(past_t *past)
 {
-    past_store(past, PAST_PRESET, cur);
     past_store(past, PAST_CUSTOM_MV, custom_mv);
     for (uint32_t i = 0; i < NUM_PRESETS; i++) {
         past_store(past, PAST_ILIMIT(i), ilimit[i]);
@@ -746,10 +795,6 @@ static void past_restore(past_t *past)
     }
     if (past_read_unit(past, PAST_CUSTOM_MV, (const void**) &p, &length) && p && *p >= 0) {
         custom_mv = *p;
-    }
-    if (past_read_unit(past, PAST_PRESET, (const void**) &p, &length) && p
-        && *p >= 0 && *p < (int32_t) NUM_PRESETS) {
-        cur = *p;
     }
 }
 
