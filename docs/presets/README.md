@@ -5,10 +5,10 @@ few fixed voltages. The output voltage is picked from a list instead of being
 dialed in, so the right voltage is always one click away and the wrong one is
 hard to get by accident.
 
-With the output off, an overview shows all presets as icons in a grid. The
-selected one is framed, with its name and voltage below. Presets the input
-supply is too low for are grey. With the output on, or while editing, the
-selected preset fills the screen with a big icon, its voltage and its current.
+The grid shows all presets as icons. The selected one is framed, with its
+name and voltage below. Presets the input supply is too low for are grey. SET
+opens the selected preset: it fills the screen with a big icon, its voltage
+and its current. The output can only be switched on from an open preset.
 
 ![Screens](screens.png)
 
@@ -29,23 +29,29 @@ The list lives in `opendps/func_presets.c` (`presets[]`).
 
 ## Controls
 
-| Control | Output off | Output on |
-|---|---|---|
-| Encoder | Move the frame to the previous / next preset | Ignored ("TURN OFF TO CHANGE") |
-| M1 / M2 | Jump to CHARGER / PINECIL | Switch the output off, then jump |
-| SEL | Edit the current limit (CUSTOM: voltage, then current limit); SEL again to finish | Same, applied live |
-| Encoder press | Next digit while editing | Next digit while editing |
-| ON/OFF | Switch on, unless the input supply is too low for the preset | Switch off |
-| Long encoder press | Lock the controls | Lock the controls |
-| M1 + M2 | Settings (calibration) | Settings |
+| Control | Grid | Open preset, output off | Open preset, output on |
+|---|---|---|---|
+| SET | Open the selected preset | Back to the grid | Ignored ("TURN OFF FIRST") |
+| Encoder | Move the frame to the previous / next preset | Change the highlighted digit of the current limit (CUSTOM: also the voltage) | Ignored ("TURN OFF TO CHANGE") |
+| Encoder press | Nothing | Highlight the next digit | Nothing |
+| ON/OFF | Ignored ("PRESS SET FIRST") | Switch on, unless the input supply is too low for the preset | Switch off |
+| M1 / M2 | Move the frame to CHARGER / PINECIL | Open CHARGER / PINECIL | Switch the output off, then open CHARGER / PINECIL |
+| Long encoder press | Lock the controls | Lock the controls | Lock the controls |
+| M1 + M2 | Settings (calibration) | Settings | Settings |
 
 - A fixed preset's voltage can never be changed.
+- In an open preset, the encoder edits the tenths of amps at first. In
+  CUSTOM it edits the whole volts at first, and the encoder press goes
+  through the voltage digits, then the current digits.
+- Settings change only while the output is off, so a knock on the knob
+  cannot change anything while a load is powered.
 - The current limit is a constant current limit: if the load wants more, the
   current is held at the limit and the voltage drops. The current turns yellow
   and "CURRENT LIMITED" is shown while that happens.
-- Each preset keeps its own current limit. The limits, the CUSTOM voltage and
-  the last used preset are saved in flash. The unit always starts with the
-  output off.
+- Each preset keeps its own current limit. The limits and the CUSTOM voltage
+  are saved in flash when you switch on, change preset or go back to the grid,
+  and only if they changed. The unit always starts on the grid with CHARGER
+  selected and the output off.
 - The DPS can output at most about input / 1.1. A preset above that shows its
   voltage in red with the input it needs, and ON is refused. The presets are
   chosen to all work from a 19 V laptop supply (17.3 V max out).
